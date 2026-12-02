@@ -19,6 +19,8 @@ export class MeshSession {
   private local: MediaStream | null = null;
   private facing: "user" | "environment" = "user";
   private ready = false;
+  private displayTrack: MediaStreamTrack | null = null;
+  private sharing = false;
   private remoteCb: (userId: string, stream: MediaStream | null) => void = () => {};
   private localCb: (stream: MediaStream | null) => void = () => {};
 
@@ -131,7 +133,37 @@ export class MeshSession {
     await Promise.all([...elements].map((element) => element.setSinkId?.(sink)));
   }
 
+  async shareDisplay() {
+    const { prepareScreenShare } = await import("../native");
+    await prepareScreenShare();
+    if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("This device cannot share the screen.");
+    const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    const track = display.getVideoTracks()[0];
+    if (!track) throw new Error("This device cannot share the screen.");
+    this.displayTrack?.stop();
+    this.displayTrack = track;
+    this.sharing = true;
+    await this.swapVideo(track, true);
+    track.onended = () => {
+      void this.restoreCamera();
+    };
+  }
+
+  async restoreCamera() {
+    if (!this.sharing && !this.displayTrack) return;
+    this.sharing = false;
+    const display = this.displayTrack;
+    this.displayTrack = null;
+    display?.stop();
+    await this.attachVideo(this.facing, true);
+    const { stopScreenShare } = await import("../native");
+    await stopScreenShare();
+  }
+
   hangup() {
+    this.displayTrack?.stop();
+    this.displayTrack = null;
+    this.sharing = false;
     for (const pc of this.peers.values()) pc.close();
     this.peers.clear();
     this.pendingIce.clear();
@@ -140,6 +172,22 @@ export class MeshSession {
     this.local = null;
     this.ready = false;
     this.localCb(null);
+  }
+
+  private async swapVideo(track: MediaStreamTrack, stopPrevious: boolean) {
+    if (!this.local) this.local = new MediaStream();
+    const previous = this.local.getVideoTracks();
+    for (const pc of this.peers.values()) {
+      const sender = pc.getSenders().find((item) => item.track?.kind === "video");
+      if (sender) await sender.replaceTrack(track);
+      else pc.addTrack(track, this.local);
+    }
+    for (const old of previous) {
+      this.local.removeTrack(old);
+      if (stopPrevious) old.stop();
+    }
+    this.local.addTrack(track);
+    this.localCb(new MediaStream(this.local.getTracks()));
   }
 
   private async attachVideo(facing: "user" | "environment", replace = false) {

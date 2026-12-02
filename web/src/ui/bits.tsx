@@ -16,7 +16,7 @@ export function Avatar({
   online?: boolean;
 }) {
   return (
-    <span className={`avatar ${tone(id)}`} style={{ width: size, height: size }}>
+    <span className={`avatar ${tone(id)}`} style={{ width: `calc(var(--icon) * ${size / 22})`, height: `calc(var(--icon) * ${size / 22})` }}>
       {url ? <img src={url} alt="" /> : initials(name)}
       {online ? <i className="presence" /> : null}
     </span>

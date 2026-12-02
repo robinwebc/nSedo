@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { io, type Socket } from "socket.io-client";
-import { api, apiBase, token } from "./api";
+import { api, apiBase, setToken, token } from "./api";
 import { MeshSession, startRing, type SignalPayload } from "./call/mesh";
 import { explainError } from "./i18n";
 import { nativeNotify, prepareNativeCall } from "./native";
@@ -53,10 +53,15 @@ type Session = {
   toggleCamera: () => Promise<void>;
   switchCamera: () => Promise<void>;
   toggleSpeaker: () => Promise<void>;
+  toggleShare: () => Promise<void>;
+  sharing: boolean;
   saveProfile: (patch: {
     displayName?: string;
+    username?: string;
+    email?: string | null;
     phone?: string | null;
     phoneDiscoverability?: "everyone" | "nobody";
+    currentPassword?: string;
   }) => Promise<void>;
   discoverPhones: (phones: string[]) => Promise<User[]>;
   saveAvatar: (file: File) => Promise<void>;
@@ -92,6 +97,7 @@ export function SessionProvider({
   const [muted, setMuted] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
+  const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const sessionRef = useRef<MeshSession | null>(null);
@@ -101,6 +107,7 @@ export function SessionProvider({
   const iceRef = useRef<RTCIceServer[]>([{ urls: "stun:stun.l.google.com:19302" }]);
   const ringRef = useRef<(() => void) | null>(null);
   const typingTimer = useRef<number | null>(null);
+  const sharingRef = useRef(false);
   activeRef.current = activeId;
   liveRef.current = live;
   meRef.current = me;
@@ -182,6 +189,8 @@ export function SessionProvider({
     setRemoteStreams({});
     setMuted(false);
     setCameraOn(false);
+    sharingRef.current = false;
+    setSharing(false);
   }
 
   useEffect(() => {
@@ -253,13 +262,15 @@ export function SessionProvider({
         return { ...call, phase };
       });
     });
-    socket.on("call:peer", (body: { userId: string; muted: boolean; camera: boolean }) => {
+    socket.on("call:peer", (body: { userId: string; muted: boolean; camera: boolean; sharing?: boolean }) => {
       setLive((current) => {
         if (!current) return current;
         return {
           ...current,
           participants: current.participants.map((person) =>
-            person.userId === body.userId ? { ...person, muted: body.muted, camera: body.camera } : person,
+            person.userId === body.userId
+              ? { ...person, muted: body.muted, camera: body.camera, sharing: Boolean(body.sharing) }
+              : person,
           ),
         };
       });
@@ -505,10 +516,33 @@ export function SessionProvider({
     void refreshCalls().catch(() => undefined);
   }
 
-  function publishState(nextMuted: boolean, nextCamera: boolean) {
+  function publishState(nextMuted: boolean, nextCamera: boolean, nextSharing = sharingRef.current) {
     const call = liveRef.current;
     if (!call) return;
-    socketRef.current?.emit("call:state", { callId: call.id, muted: nextMuted, camera: nextCamera });
+    socketRef.current?.emit("call:state", { callId: call.id, muted: nextMuted, camera: nextCamera, sharing: nextSharing });
+  }
+
+  async function toggleShare() {
+    const session = sessionRef.current;
+    if (!session) return;
+    try {
+      if (sharingRef.current) {
+        await session.restoreCamera();
+        sharingRef.current = false;
+        setSharing(false);
+        publishState(muted, cameraOn, false);
+        return;
+      }
+      await session.shareDisplay();
+      sharingRef.current = true;
+      setSharing(true);
+      setCameraOn(true);
+      publishState(muted, true, true);
+    } catch (error) {
+      sharingRef.current = false;
+      setSharing(false);
+      flash(error);
+    }
   }
 
   function toggleMute() {
@@ -539,10 +573,14 @@ export function SessionProvider({
 
   async function saveProfile(patch: {
     displayName?: string;
+    username?: string;
+    email?: string | null;
     phone?: string | null;
     phoneDiscoverability?: "everyone" | "nobody";
+    currentPassword?: string;
   }) {
-    const data = await api<{ user: User }>("/api/me", { method: "PATCH", body: JSON.stringify(patch) });
+    const data = await api<{ user: User; token?: string }>("/api/me", { method: "PATCH", body: JSON.stringify(patch) });
+    if (data.token) setToken(data.token);
     onMe(data.user);
     void refreshConversations().catch(() => undefined);
   }
@@ -623,6 +661,8 @@ export function SessionProvider({
     toggleCamera,
     switchCamera,
     toggleSpeaker,
+    toggleShare,
+    sharing,
     saveProfile,
     discoverPhones,
     saveAvatar,

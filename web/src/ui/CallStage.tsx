@@ -28,7 +28,7 @@ export function IncomingCall() {
 
 export function CallStage() {
   const { t } = usePrefs();
-  const { live, localStream, remoteStreams, muted, cameraOn, speakerOn, hangup, toggleMute, toggleCamera, switchCamera, toggleSpeaker, me } =
+  const { live, localStream, remoteStreams, muted, cameraOn, speakerOn, sharing, hangup, toggleMute, toggleCamera, switchCamera, toggleSpeaker, toggleShare, me } =
     useSession();
   if (!live || live.phase === "incoming") return null;
   const joined = live.participants.filter((person) => person.status === "joined");
@@ -45,7 +45,13 @@ export function CallStage() {
             key={person.userId}
             name={person.userId === me.id ? t("you") : person.displayName}
             stream={person.userId === me.id ? localStream : remoteStreams[person.userId]}
-            video={person.userId === me.id ? cameraOn : Boolean(person.camera) && Boolean(remoteStreams[person.userId]?.getVideoTracks().some((track) => track.enabled))}
+            video={
+              person.userId === me.id
+                ? sharing || cameraOn
+                : Boolean(person.sharing || person.camera) &&
+                  Boolean(remoteStreams[person.userId]?.getVideoTracks().some((track) => track.enabled))
+            }
+            share={person.userId === me.id ? sharing : Boolean(person.sharing)}
             self={person.userId === me.id}
             muted={person.userId === me.id ? muted : Boolean(person.muted)}
             id={person.userId}
@@ -69,6 +75,9 @@ export function CallStage() {
         <button type="button" onClick={() => void toggleSpeaker()} aria-label={speakerOn ? t("speaker") : t("earpiece")} className={speakerOn ? "" : "down"}>
           <Icon name={speakerOn ? "speaker" : "speakerOff"} />
         </button>
+        <button type="button" onClick={() => void toggleShare()} aria-label={sharing ? t("stopShare") : t("shareScreen")} className={sharing ? "on" : ""}>
+          <Icon name="screen" />
+        </button>
         <button type="button" className="end" onClick={hangup} aria-label={t("endCall")}>
           <Icon name="end" />
         </button>
@@ -85,6 +94,7 @@ function Tile({
   muted,
   id,
   avatar,
+  share,
 }: {
   name: string;
   stream: MediaStream | null;
@@ -93,13 +103,14 @@ function Tile({
   muted: boolean;
   id: string;
   avatar: string | null;
+  share?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.srcObject = video ? stream : null;
   }, [stream, video]);
   return (
-    <article className="tile">
+    <article className={share ? "tile share" : "tile"}>
       {video && stream ? <video ref={ref} autoPlay playsInline muted={self} /> : <Avatar id={id} name={name} url={avatar} size={84} />}
       <span>
         {name}

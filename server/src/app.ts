@@ -24,7 +24,7 @@ import type { Db } from "./db";
 import { HttpError } from "./errors";
 import { rateLimit } from "./limit";
 import { Realtime } from "./realtime";
-import { readToken } from "./tokens";
+import { readToken, signToken } from "./tokens";
 import { openMedia, storeMedia } from "./uploads";
 import {
   addContact,
@@ -36,6 +36,7 @@ import {
   discoverByPhones,
   searchUsers,
   updateProfile,
+  usernameAvailable,
 } from "./users";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
@@ -137,14 +138,25 @@ export function createApp(db: Db, config: AppConfig, realtime: Realtime) {
   }));
 
   app.patch("/api/me", wrap(async (req, res) => {
+    const userId = uid(req);
+    const before = await getSelf(db, userId);
     const body = z
       .object({
         displayName: z.string().optional(),
+        username: z.string().optional(),
+        email: z.string().nullable().optional(),
         phone: z.string().nullable().optional(),
         phoneDiscoverability: z.enum(["everyone", "nobody"]).optional(),
+        currentPassword: z.string().optional(),
       })
       .parse(req.body);
-    res.json({ user: await updateProfile(db, uid(req), body) });
+    const user = await updateProfile(db, userId, body);
+    const token = user.username !== before.username ? signToken({ sub: user.id, username: user.username }, config.jwtSecret) : undefined;
+    res.json({ user, token });
+  }));
+
+  app.get("/api/users/username-available", wrap(async (req, res) => {
+    res.json(await usernameAvailable(db, uid(req), String(req.query.username ?? "")));
   }));
 
   app.post("/api/me/avatar", upload.single("file"), wrap(async (req, res) => {
