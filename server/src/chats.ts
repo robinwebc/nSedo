@@ -35,6 +35,7 @@ export type Conversation = {
 
 type MemberRow = {
   id: string;
+  public_id: string;
   username: string;
   display_name: string;
   avatar_url: string | null;
@@ -73,6 +74,7 @@ function asArray<T>(value: T[] | string | null | undefined): T[] {
 function mapMember(row: MemberRow): Member {
   return {
     id: row.id,
+    publicId: row.public_id,
     username: row.username,
     displayName: row.display_name,
     avatarUrl: row.avatar_url,
@@ -116,6 +118,7 @@ const conversationSelect = `
     (
       SELECT json_agg(json_build_object(
         'id', u.id,
+        'public_id', u.public_id,
         'username', u.username,
         'display_name', u.display_name,
         'avatar_url', u.avatar_url,

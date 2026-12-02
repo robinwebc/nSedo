@@ -53,7 +53,12 @@ type Session = {
   toggleCamera: () => Promise<void>;
   switchCamera: () => Promise<void>;
   toggleSpeaker: () => Promise<void>;
-  saveProfile: (displayName: string) => Promise<void>;
+  saveProfile: (patch: {
+    displayName?: string;
+    phone?: string | null;
+    phoneDiscoverability?: "everyone" | "nobody";
+  }) => Promise<void>;
+  discoverPhones: (phones: string[]) => Promise<User[]>;
   saveAvatar: (file: File) => Promise<void>;
   logout: () => void;
 };
@@ -532,10 +537,22 @@ export function SessionProvider({
     await sessionRef.current?.setSpeaker(next);
   }
 
-  async function saveProfile(displayName: string) {
-    const data = await api<{ user: User }>("/api/me", { method: "PATCH", body: JSON.stringify({ displayName }) });
+  async function saveProfile(patch: {
+    displayName?: string;
+    phone?: string | null;
+    phoneDiscoverability?: "everyone" | "nobody";
+  }) {
+    const data = await api<{ user: User }>("/api/me", { method: "PATCH", body: JSON.stringify(patch) });
     onMe(data.user);
     void refreshConversations().catch(() => undefined);
+  }
+
+  async function discoverPhones(phones: string[]) {
+    const data = await api<{ users: User[] }>("/api/users/discover", {
+      method: "POST",
+      body: JSON.stringify({ phones }),
+    });
+    return data.users;
   }
 
   async function saveAvatar(file: File) {
@@ -607,6 +624,7 @@ export function SessionProvider({
     switchCamera,
     toggleSpeaker,
     saveProfile,
+    discoverPhones,
     saveAvatar,
     logout: onLogout,
   };

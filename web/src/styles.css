@@ -179,17 +179,18 @@ small, .hint { color: var(--muted); font-size: 13px; }
   gap: 8px;
   padding: 18px 16px 8px;
 }
-.list-head h1 { font-size: 34px; margin-right: auto; }
+.list-head h1 { font-size: 32px; margin-right: auto; letter-spacing: -0.03em; }
 .search {
-  margin: 0 16px 10px;
+  margin: 4px 16px 12px;
   display: flex;
   align-items: center;
   gap: 8px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 0 10px;
+  border-radius: 14px;
+  padding: 0 12px;
   background: var(--surface);
   color: var(--muted);
+  min-height: 46px;
 }
 .search input, .details input, .add-member input, .inline input, .settings-card input {
   border: 0;
@@ -276,12 +277,18 @@ small, .hint { color: var(--muted); font-size: 13px; }
 .log { flex: 1; padding: 18px 8% 12px; display: flex; flex-direction: column; gap: 8px; }
 .day, .system, .empty { text-align: center; color: var(--muted); font-size: 13px; margin: 8px 0; }
 .bubble {
-  max-width: min(70%, 540px);
-  padding: 10px 12px 6px;
+  max-width: min(72%, 520px);
+  padding: 11px 13px 7px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+.empty-art { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 28px 16px; color: var(--muted); text-align: center; }
+.illu { width: 148px; height: 112px; color: var(--text); }
+.id-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.id-row small { display: block; }
+.id-row button { border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 6px 10px; }
+.find-block { display: flex; flex-direction: column; }
 .bubble.in {
   background: var(--surface);
   border-radius: 4px 16px 16px 16px;

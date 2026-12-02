@@ -35,7 +35,8 @@ export type IconName =
   | "language"
   | "link"
   | "user"
-  | "trash";
+  | "trash"
+  | "emoji";
 
 const paths: Record<IconName, ReactNode> = {
   chat: (
@@ -250,6 +251,13 @@ const paths: Record<IconName, ReactNode> = {
       <path d="m7.3 7.6.8 10.6h7.8l.8-10.6" />
     </>
   ),
+  emoji: (
+    <>
+      <circle cx="12" cy="12" r="7.2" />
+      <path d="M8.6 10.2h.2M15.2 10.2h.2" />
+      <path d="M8.8 14.2c.9 1.3 2 1.9 3.2 1.9s2.3-.6 3.2-1.9" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
@@ -260,7 +268,7 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -273,7 +281,7 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
 export function Mark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <path fill="currentColor" d="M5 27V7h7.2l9.4 12.6V7H27v20h-7.2L10.4 14.4V27H5Z" />
+      <path fill="currentColor" d="M4 26V8h6.6l8.8 11.8V8H26v18h-6.6L10.6 14.2V26H4Z" />
     </svg>
   );
 }

@@ -1,11 +1,14 @@
 export type User = {
   id: string;
+  publicId?: string;
   username: string;
   displayName: string;
   avatarUrl: string | null;
   lastSeenAt: string | null;
   createdAt?: string;
   email?: string | null;
+  phone?: string | null;
+  phoneDiscoverability?: "everyone" | "nobody";
 };
 
 export type Member = User & { role: "admin" | "member" };

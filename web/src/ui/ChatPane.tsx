@@ -5,16 +5,33 @@ import { usePrefs } from "../prefs";
 import { useSession } from "../session";
 import type { User } from "../types";
 import { Avatar, Dialog } from "./bits";
+import { EmptyChats, EmptySearch } from "./illustrations";
 
 export function ChatPane() {
   const { t, locale } = usePrefs();
   const session = useSession();
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
+  const [found, setFound] = useState<User[]>([]);
   const visible = session.conversations.filter((conversation) => {
     const title = conversationTitle(conversation, session.me.id).toLowerCase();
     return title.includes(query.trim().toLowerCase());
   });
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) {
+      setFound([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void session.searchPeople(q).then(setFound).catch(() => setFound([]));
+    }, 220);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  const looking = query.trim().length > 0;
   return (
     <>
       <section className="list">
@@ -26,11 +43,40 @@ export function ChatPane() {
         </header>
         <label className="search">
           <Icon name="search" size={18} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("searchPeople")} />
         </label>
         <div className="rows">
-          {visible.length === 0 ? <p className="empty">{t("noChats")}</p> : null}
-          {visible.map((conversation) => {
+          {looking ? (
+            <div className="find-block">
+              {found.length === 0 ? (
+                <div className="empty-art">
+                  <EmptySearch />
+                  <p>{query.trim().length < 3 && !/^(\+|0|\d{5,})/.test(query.trim()) ? t("searchShort") : t("noResults")}</p>
+                </div>
+              ) : null}
+              {found.map((person) => (
+                <button
+                  type="button"
+                  key={person.id}
+                  className="chat-row"
+                  onClick={() => void session.startDirect(person.id)}
+                >
+                  <Avatar id={person.id} name={person.displayName} url={person.avatarUrl} />
+                  <span>
+                    <strong>{person.displayName}</strong>
+                    <em>@{person.username}</em>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {!looking && visible.length === 0 ? (
+            <div className="empty-art">
+              <EmptyChats />
+              <p>{t("noChats")}</p>
+            </div>
+          ) : null}
+          {(looking ? visible : visible).map((conversation) => {
             const title = conversationTitle(conversation, session.me.id);
             const other = otherMember(conversation, session.me.id);
             const online = conversation.type === "direct" && other ? session.presence[other.id]?.online : false;
@@ -91,7 +137,7 @@ function Thread() {
   if (!conversation) {
     return (
       <section className="thread empty-stage">
-        <Icon name="chat" size={36} />
+        <EmptyChats />
         <h2>{t("pickChat")}</h2>
         <p>{t("tagline")}</p>
       </section>
@@ -214,6 +260,14 @@ function Thread() {
           void submit();
         }}
       >
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="✶"
+          onClick={() => setText((value) => `${value}✶`)}
+        >
+          <Icon name="emoji" />
+        </button>
         <button type="button" className="icon-btn" aria-label={t("attach")} onClick={() => fileRef.current?.click()}>
           <Icon name="attach" />
         </button>

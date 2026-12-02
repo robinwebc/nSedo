@@ -22,6 +22,7 @@ import {
 import { iceServers, originAllowed, type AppConfig } from "./config";
 import type { Db } from "./db";
 import { HttpError } from "./errors";
+import { rateLimit } from "./limit";
 import { Realtime } from "./realtime";
 import { readToken } from "./tokens";
 import { openMedia, storeMedia } from "./uploads";
@@ -32,6 +33,7 @@ import {
   loginUser,
   registerUser,
   removeContact,
+  discoverByPhones,
   searchUsers,
   updateProfile,
 } from "./users";
@@ -70,6 +72,7 @@ export function createApp(db: Db, config: AppConfig, realtime: Realtime) {
         email: z.string().optional().nullable(),
         password: z.string(),
         displayName: z.string().optional(),
+        phone: z.string().optional().nullable(),
       })
       .parse(req.body);
     const result = await registerUser(
@@ -134,8 +137,14 @@ export function createApp(db: Db, config: AppConfig, realtime: Realtime) {
   }));
 
   app.patch("/api/me", wrap(async (req, res) => {
-    const body = z.object({ displayName: z.string() }).parse(req.body);
-    res.json({ user: await updateProfile(db, uid(req), { displayName: body.displayName }) });
+    const body = z
+      .object({
+        displayName: z.string().optional(),
+        phone: z.string().nullable().optional(),
+        phoneDiscoverability: z.enum(["everyone", "nobody"]).optional(),
+      })
+      .parse(req.body);
+    res.json({ user: await updateProfile(db, uid(req), body) });
   }));
 
   app.post("/api/me/avatar", upload.single("file"), wrap(async (req, res) => {
@@ -148,7 +157,16 @@ export function createApp(db: Db, config: AppConfig, realtime: Realtime) {
   }));
 
   app.get("/api/users/search", wrap(async (req, res) => {
-    res.json({ users: await searchUsers(db, uid(req), String(req.query.q ?? "")) });
+    const userId = uid(req);
+    rateLimit(`search:${userId}`, 30, 60_000);
+    res.json({ users: await searchUsers(db, userId, String(req.query.q ?? "")) });
+  }));
+
+  app.post("/api/users/discover", wrap(async (req, res) => {
+    const userId = uid(req);
+    rateLimit(`discover:${userId}`, 8, 60_000);
+    const body = z.object({ phones: z.array(z.string()).max(300) }).parse(req.body);
+    res.json({ users: await discoverByPhones(db, userId, body.phones) });
   }));
 
   app.get("/api/contacts", wrap(async (req, res) => {

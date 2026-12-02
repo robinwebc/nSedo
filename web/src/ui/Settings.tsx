@@ -1,16 +1,20 @@
 import { useState } from "react";
-import { apiBase, setApiBase } from "../api";
 import { Icon } from "../icons";
 import { isNative, prepareNativeCall } from "../native";
 import { usePrefs } from "../prefs";
 import { useSession } from "../session";
 import { Avatar } from "./bits";
 
+function copy(value: string, done: string, setNote: (value: string) => void) {
+  return navigator.clipboard.writeText(value).then(() => setNote(done));
+}
+
 export function Settings() {
   const { t, locale, setLocale, theme, setTheme } = usePrefs();
   const session = useSession();
   const [name, setName] = useState(session.me.displayName);
-  const [server, setServer] = useState(apiBase());
+  const [phone, setPhone] = useState(session.me.phone ?? "");
+  const [privacy, setPrivacy] = useState<"everyone" | "nobody">(session.me.phoneDiscoverability ?? "everyone");
   const [note, setNote] = useState("");
   const [alerts, setAlerts] = useState(typeof Notification !== "undefined" && Notification.permission === "granted");
 
@@ -45,13 +49,46 @@ export function Settings() {
           {t("username")}
           <input value={`@${session.me.username}`} readOnly />
         </label>
+        <label>
+          {t("phone")}
+          <input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" placeholder="01712345678" />
+          <small>{t("phoneHint")}</small>
+        </label>
+        <p className="hint">{t("phonePrivacy")}</p>
+        <div className="mode-switch">
+          <button type="button" className={privacy === "everyone" ? "on" : ""} onClick={() => setPrivacy("everyone")}>
+            {t("everyone")}
+          </button>
+          <button type="button" className={privacy === "nobody" ? "on" : ""} onClick={() => setPrivacy("nobody")}>
+            {t("nobody")}
+          </button>
+        </div>
+        <div className="id-row">
+          <span>
+            <small>{t("yourId")}</small>
+            <strong>{session.me.publicId}</strong>
+          </span>
+          <button type="button" onClick={() => void copy(session.me.publicId || "", t("copied"), setNote)}>
+            {t("copy")}
+          </button>
+        </div>
+        <div className="id-row">
+          <span>
+            <small>@{t("username")}</small>
+            <strong>@{session.me.username}</strong>
+          </span>
+          <button type="button" onClick={() => void copy(session.me.username, t("copied"), setNote)}>
+            {t("copy")}
+          </button>
+        </div>
         <button
           type="button"
           className="primary"
           onClick={() =>
-            void session.saveProfile(name).then(() => {
-              setNote(t("saved"));
-            })
+            void session
+              .saveProfile({ displayName: name, phone: phone.trim() || null, phoneDiscoverability: privacy })
+              .then(() => setNote(t("saved")))
+              .catch(() => setNote(t("genericError")))
           }
         >
           {t("save")}
@@ -78,22 +115,6 @@ export function Settings() {
         </div>
       </div>
       <div className="settings-card">
-        <h2>{t("serverUrl")}</h2>
-        <p className="hint">{t("serverHint")}</p>
-        <label>
-          <Icon name="link" size={16} />
-          <input value={server} onChange={(event) => setServer(event.target.value)} placeholder="https://nsedo.onrender.com" />
-        </label>
-        <button
-          type="button"
-          className="primary"
-          onClick={() => {
-            setApiBase(server);
-            location.reload();
-          }}
-        >
-          {t("save")}
-        </button>
         <h2>{t("notifications")}</h2>
         <button
           type="button"
