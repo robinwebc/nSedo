@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, setToken } from "../api";
 import { explainError } from "../i18n";
-import { Mark } from "../icons";
 import { WelcomeArt } from "./illustrations";
 import { usePrefs } from "../prefs";
 import type { User } from "../types";
@@ -47,7 +46,6 @@ export function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
     <main className="auth">
       <section className="auth-brand">
         <div>
-          <Mark size={42} />
           <WelcomeArt />
           <h1>nSedo</h1>
           <p>{t("tagline")}</p>
