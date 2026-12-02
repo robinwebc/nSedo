@@ -60,7 +60,7 @@ Copy `server/.env.example`. Do not commit `.env`.
 | `DATABASE_URL` | Postgres URL. On Neon, use the **pooled** connection string (the host contains `-pooler`). |
 | `JWT_SECRET` | At least 16 characters. Render can generate this. |
 | `PORT` | HTTP port. Render sets this; the process binds `0.0.0.0`. |
-| `CORS_ORIGINS` | Comma-separated browser origins, for example `https://robinwebc.github.io`. Localhost and the Capacitor origin are always allowed. |
+| `CORS_ORIGINS` | On Render, set this exactly to `https://localhost,http://localhost,capacitor://localhost`. Production refuses every other origin, including GitHub Pages. Dev (`NODE_ENV` other than `production`) also allows `http://localhost:<port>`. |
 | `PUBLIC_BASE_URL` | Public API origin used in file links. Optional; the request host is used when it is empty. |
 | `BCRYPT_ROUNDS` | Password hash cost. Default `12`. |
 | `UPLOAD_DIR` | Local upload folder. Default `uploads`. |
@@ -74,14 +74,14 @@ Web build:
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_API_URL` | Optional API origin baked into the client. `npm run dev` uses `http://localhost:4000` when this is empty. Production builds (GitHub Pages and the Android APK) use `https://nsedo-chat.onrender.com` when this is empty. |
-| `VITE_BASE` | Vite base path. GitHub Pages uses `/nSedo/`. Local dev stays `/`. |
+| `VITE_API_URL` | Optional API origin baked into the Android build. `npm run dev` uses `http://localhost:4000` when this is empty. The APK uses `https://nsedo-chat.onrender.com` when this is empty. |
+| `VITE_BASE` | Vite base path for a local web build. The public site is not this app. |
 
 ## Deploy the API on Render and Neon
 
 1. Create a Neon project and copy the **pooled** connection string.
 2. In Render, create a Blueprint from this repo (`render.yaml`) or a free web service with root directory `server`, build `npm ci && npm run build`, start `npm start`, health check `/health`.
-3. Set `DATABASE_URL` to the Neon string and `CORS_ORIGINS` to the site origin (no path), for example `https://robinwebc.github.io`.
+3. Set `DATABASE_URL` to the Neon string and `CORS_ORIGINS` to exactly `https://localhost,http://localhost,capacitor://localhost`.
 4. Set `PUBLIC_BASE_URL` to the Render URL, `https://nsedo-chat.onrender.com`.
 5. For files that must survive sleep and deploys, set the `S3_*` variables. The free plan has an ephemeral disk, so local uploads disappear when the service sleeps or redeploys.
 6. Add `TURN_*` when you want calls to work on mobile networks, not only on the same Wi-Fi.
@@ -92,15 +92,13 @@ Schema migrations run when the API starts.
 
 ## GitHub Pages
 
-Pages for this repo is published by GitHub Actions (`.github/workflows/pages.yml`) from the `main` branch, at base path `/nSedo/`.
-
-The site talks to `https://nsedo-chat.onrender.com` unless the repository variable `VITE_API_URL` is set. The site origin to allow in `CORS_ORIGINS` is `https://<user>.github.io`.
+https://robinwebc.github.io/nSedo/ is a download page (`site/`). It does not sign anyone in and it does not call the API. The button downloads https://github.com/robinwebc/nSedo/releases/latest/download/nSedo.apk. The chat UI in `web/` is only the source for the Capacitor Android bundle.
 
 ## Android
 
 The wrapper is Capacitor, application id `app.nsedo.chat`. The manifest asks for internet, camera, microphone, audio routing, and notifications. A small plugin switches the speaker and can post a message notification.
 
-Pushing `main` runs `.github/workflows/android.yml`, builds a debug-signed APK, and publishes GitHub release `v1.0.2` with the asset `nSedo.apk`. Debug signing is what makes the file installable for testing without a release keystore. The app talks to `https://nsedo-chat.onrender.com` unless `VITE_API_URL` is set for that workflow.
+Pushing `main` runs `.github/workflows/android.yml`, builds a debug-signed APK, and publishes GitHub release `v1.0.3` with the asset `nSedo.apk`. Debug signing is what makes the file installable for testing without a release keystore. The app talks to `https://nsedo-chat.onrender.com` unless `VITE_API_URL` is set for that workflow.
 
 To build on a machine with the Android SDK:
 
@@ -166,7 +164,7 @@ http://localhost:5173 খুলুন। সিড করা অ্যাকা�
 | `DATABASE_URL` | Postgres। Neon-এ **pooled** স্ট্রিং ব্যবহার করুন (হোস্টে `-pooler` থাকে)। |
 | `JWT_SECRET` | অন্তত ১৬ অক্ষর। |
 | `PORT` | পোর্ট। অ্যাপ `0.0.0.0`-তে বাঁধে। |
-| `CORS_ORIGINS` | কমা দিয়ে আলাদা করা অরিজিন, যেমন `https://robinwebc.github.io`। |
+| `CORS_ORIGINS` | Render-এ ঠিক এই মান: `https://localhost,http://localhost,capacitor://localhost`। প্রোডাকশনে অন্য অরিজিন, GitHub Pages-সহ, বাতিল। |
 | `PUBLIC_BASE_URL` | ফাইল লিঙ্কের পাবলিক ঠিকানা। খালি থাকলে রিকোয়েস্টের হোস্ট নেওয়া হয়। |
 | `BCRYPT_ROUNDS` | পাসওয়ার্ড হ্যাশের খরচ। ডিফল্ট `12`। |
 | `UPLOAD_DIR`, `MAX_UPLOAD_BYTES` | লোকাল আপলোড ফোল্ডার আর সাইজ সীমা। |
@@ -180,7 +178,7 @@ http://localhost:5173 খুলুন। সিড করা অ্যাকা�
 
 1. Neon-এ প্রজেক্ট খুলে **pooled** কানেকশন স্ট্রিং নিন।
 2. Render-এ এই রিপোর Blueprint (`render.yaml`) থেকে ফ্রি ওয়েব সার্ভিস বানান। রুট `server`, বিল্ড `npm ci && npm run build`, স্টার্ট `npm start`, হেলথ `/health`।
-3. `DATABASE_URL`-এ Neon স্ট্রিং দিন। `CORS_ORIGINS`-এ সাইটের অরিজিন দিন, পাথ ছাড়া, যেমন `https://robinwebc.github.io`।
+3. `DATABASE_URL`-এ Neon স্ট্রিং দিন। `CORS_ORIGINS` ঠিক `https://localhost,http://localhost,capacitor://localhost`।
 4. `PUBLIC_BASE_URL`-এ Render-এর ঠিকানা দিন, `https://nsedo-chat.onrender.com`।
 5. ফাইল যেন ঘুমানোর পরও থাকে, সেজন্য `S3_*` দিন। ফ্রি প্ল্যানের ডিস্ক অস্থায়ী।
 6. মোবাইল নেটওয়ার্কে কল চাইলে `TURN_*` দিন।
@@ -189,11 +187,11 @@ http://localhost:5173 খুলুন। সিড করা অ্যাকা�
 
 ## GitHub Pages
 
-`main`-এ পুশ করলে `.github/workflows/pages.yml` সাইট পাবলিশ করে, বেস পাথ `/nSedo/`। সাইট `https://nsedo-chat.onrender.com`-এ যায়, যদি না রিপো ভ্যারিয়েবল `VITE_API_URL` সেট থাকে। `CORS_ORIGINS`-এ `https://<user>.github.io` দিন।
+`main`-এ পুশ করলে পেজ শুধু ডাউনলোড পাতা। চ্যাটের উৎস `web/` অ্যান্ড্রয়েড বান্ডিলের জন্য।
 
 ## অ্যান্ড্রয়েড
 
-প্যাকেজ `app.nsedo.chat`। ক্যামেরা, মাইক, স্পিকার আর নোটিফিকেশনের অনুমতি আছে। `main`-এ পুশ করলে ডিবাগ-সাইন করা `nSedo.apk` রিলিজ `v1.0.2`-এ ওঠে। অ্যাপ সরাসরি `https://nsedo-chat.onrender.com`-এ কথা বলে।
+প্যাকেজ `app.nsedo.chat`। ক্যামেরা, মাইক, স্পিকার আর নোটিফিকেশনের অনুমতি আছে। `main`-এ পুশ করলে ডিবাগ-সাইন করা `nSedo.apk` রিলিজ `v1.0.3`-এ ওঠে। অ্যাপ সরাসরি `https://nsedo-chat.onrender.com`-এ কথা বলে।
 
 নিজে বানাতে Android SDK লাগে:
 

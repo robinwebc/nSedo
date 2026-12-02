@@ -19,22 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - name: Build
-        working-directory: web
-        env:
-          VITE_BASE: /nSedo/
-          VITE_API_URL: ${{ vars.VITE_API_URL != '' && vars.VITE_API_URL || 'https://nsedo-chat.onrender.com' }}
-        run: |
-          npm ci
-          npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web/dist
+          path: site
   deploy:
     needs: build
     runs-on: ubuntu-latest
