@@ -56,6 +56,7 @@ export type CallParticipant = {
   status: "invited" | "joined" | "declined" | "left" | "missed";
   muted?: boolean;
   camera?: boolean;
+  sharing?: boolean;
 };
 
 export type CallSnapshot = {

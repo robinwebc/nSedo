@@ -36,7 +36,8 @@ export type IconName =
   | "link"
   | "user"
   | "trash"
-  | "emoji";
+  | "emoji"
+  | "screen";
 
 /**
  * nSedo icon family. 24px grid, 1.75 stroke, round joins.
@@ -46,7 +47,7 @@ const paths: Record<IconName, ReactNode> = {
   chat: (
     <>
       <path d="M5 6.2h9.2L18.2 10v8.2c0 .9-.7 1.6-1.6 1.6H5c-.9 0-1.6-.7-1.6-1.6V7.8c0-.9.7-1.6 1.6-1.6Z" />
-      <path d="M14.2 6.4V10h3.6" />
+      <path className="accent" d="M14.2 6.4V10h3.6" />
       <path d="M7 12.2h7.2M7 15.2h4.4" />
     </>
   ),
@@ -256,7 +257,14 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="7.15" />
       <path d="M8.7 10.2h.01M15.3 10.2h.01" />
-      <path d="M8.8 14.1c.9 1.2 2 1.8 3.2 1.8s2.3-.6 3.2-1.8" />
+      <path className="accent" d="M8.8 14.1c.9 1.2 2 1.8 3.2 1.8s2.3-.6 3.2-1.8" />
+    </>
+  ),
+  screen: (
+    <>
+      <rect x="3.4" y="4.8" width="17.2" height="11.2" rx="2" />
+      <path d="M8 19.4h8M12 16v3.4" />
+      <path className="accent" d="M8.2 10.4h7.6" />
     </>
   ),
 };
@@ -272,6 +280,7 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
+      className={`ico ico-${name}`}
       aria-hidden="true"
     >
       {paths[name]}

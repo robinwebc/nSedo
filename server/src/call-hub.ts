@@ -20,6 +20,7 @@ export type CallParticipant = {
   status: ParticipantStatus;
   muted: boolean;
   camera: boolean;
+  sharing: boolean;
 };
 
 export type CallSnapshot = {
@@ -92,6 +93,7 @@ export class CallHub {
           status: self ? "joined" : "invited",
           muted: false,
           camera: self && kind === "video",
+          sharing: false,
         });
       }
       await this.db.query(
@@ -152,13 +154,14 @@ export class CallHub {
     this.emit(targetUserId, "call:signal", { callId, fromUserId: userId, payload });
   }
 
-  async setState(userId: string, callId: string, muted: boolean, camera: boolean) {
+  async setState(userId: string, callId: string, muted: boolean, camera: boolean, sharing = false) {
     const call = this.calls.get(callId);
     const person = call?.participants.get(userId);
     if (!call || person?.status !== "joined") return;
     person.muted = muted;
     person.camera = camera;
-    this.broadcast(call, "call:peer", { callId, userId, muted, camera });
+    person.sharing = sharing;
+    this.broadcast(call, "call:peer", { callId, userId, muted, camera, sharing });
   }
 
   async leave(userId: string, callId: string) {

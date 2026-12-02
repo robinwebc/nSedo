@@ -182,8 +182,14 @@ export class Realtime {
         },
       );
 
-      socket.on("call:state", (body: { callId?: string; muted?: boolean; camera?: boolean }) => {
-        void this.hub.setState(userId, String(body?.callId ?? ""), Boolean(body?.muted), Boolean(body?.camera));
+      socket.on("call:state", (body: { callId?: string; muted?: boolean; camera?: boolean; sharing?: boolean }) => {
+        void this.hub.setState(
+          userId,
+          String(body?.callId ?? ""),
+          Boolean(body?.muted),
+          Boolean(body?.camera),
+          Boolean(body?.sharing),
+        );
       });
 
       socket.on("call:leave", async (body: { callId?: string }, ack?: Ack) => {

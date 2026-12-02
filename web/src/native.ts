@@ -7,6 +7,7 @@ type NativeAudio = {
 };
 
 const plugin = registerPlugin<NativeAudio>("NsedoAudio");
+const screenPlugin = registerPlugin<{ prepare(): Promise<void>; stop(): Promise<void> }>("NsedoScreen");
 
 export function isNative() {
   return Capacitor.isNativePlatform();
@@ -25,6 +26,24 @@ export async function setNativeSpeaker(on: boolean) {
   if (!isNative()) return false;
   await plugin.setSpeaker({ on });
   return true;
+}
+
+export async function prepareScreenShare() {
+  if (!isNative()) return;
+  try {
+    await screenPlugin.prepare();
+  } catch {
+    /* getDisplayMedia still asks the system for the capture. */
+  }
+}
+
+export async function stopScreenShare() {
+  if (!isNative()) return;
+  try {
+    await screenPlugin.stop();
+  } catch {
+    /* The capture track has already ended. */
+  }
 }
 
 export async function nativeNotify(title: string, body: string) {

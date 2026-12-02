@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api";
 import { Icon } from "../icons";
 import { isNative, prepareNativeCall } from "../native";
 import { usePrefs } from "../prefs";
@@ -10,13 +11,32 @@ function copy(value: string, done: string, setNote: (value: string) => void) {
 }
 
 export function Settings() {
-  const { t, locale, setLocale, theme, setTheme } = usePrefs();
+  const { t, locale, setLocale, theme, setTheme, size, setSize } = usePrefs();
   const session = useSession();
   const [name, setName] = useState(session.me.displayName);
+  const [username, setUsername] = useState(session.me.username);
+  const [email, setEmail] = useState(session.me.email ?? "");
   const [phone, setPhone] = useState(session.me.phone ?? "");
+  const [password, setPassword] = useState("");
+  const [handle, setHandle] = useState("");
   const [privacy, setPrivacy] = useState<"everyone" | "nobody">(session.me.phoneDiscoverability ?? "everyone");
   const [note, setNote] = useState("");
   const [alerts, setAlerts] = useState(typeof Notification !== "undefined" && Notification.permission === "granted");
+  const sensitive = email.trim() !== (session.me.email ?? "") || phone.trim() !== (session.me.phone ?? "");
+
+  useEffect(() => {
+    const value = username.trim().toLowerCase().replace(/^@/, "");
+    if (!value || value === session.me.username) {
+      setHandle("");
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void api<{ valid: boolean; available: boolean }>(`/api/users/username-available?username=${encodeURIComponent(value)}`)
+        .then((result) => setHandle(!result.valid ? "invalid" : result.available ? "free" : "taken"))
+        .catch(() => setHandle(""));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [username, session.me.username]);
 
   return (
     <section className="pane settings">
@@ -47,7 +67,13 @@ export function Settings() {
         </label>
         <label>
           {t("username")}
-          <input value={`@${session.me.username}`} readOnly />
+          <input value={username} onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))} autoCapitalize="none" maxLength={20} />
+          {handle === "free" ? <small className="ok">{t("usernameFree")}</small> : null}
+          {handle === "taken" || handle === "invalid" ? <small className="bad">{t("usernameTaken")}</small> : null}
+        </label>
+        <label>
+          {t("email")}
+          <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
         </label>
         <label>
           {t("phone")}
@@ -63,6 +89,12 @@ export function Settings() {
             {t("nobody")}
           </button>
         </div>
+        {sensitive ? (
+          <label>
+            {t("currentPassword")}
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" />
+          </label>
+        ) : null}
         <div className="id-row">
           <span>
             <small>{t("yourId")}</small>
@@ -86,7 +118,14 @@ export function Settings() {
           className="primary"
           onClick={() =>
             void session
-              .saveProfile({ displayName: name, phone: phone.trim() || null, phoneDiscoverability: privacy })
+              .saveProfile({
+                displayName: name,
+                username: username.trim().replace(/^@/, ""),
+                email: email.trim() || null,
+                phone: phone.trim() || null,
+                phoneDiscoverability: privacy,
+                currentPassword: password || undefined,
+              })
               .then(() => setNote(t("saved")))
               .catch(() => setNote(t("genericError")))
           }
@@ -103,6 +142,20 @@ export function Settings() {
           <button type="button" className={locale === "en" ? "on" : ""} onClick={() => setLocale("en")}>
             English
           </button>
+        </div>
+        <h2>{t("appearance")}</h2>
+        <div className="mode-switch sizes">
+          {(["sm", "md", "lg", "xl"] as const).map((option) => (
+            <button key={option} type="button" className={size === option ? "on" : ""} onClick={() => setSize(option)}>
+              {option === "sm" ? t("sizeSmall") : option === "md" ? t("sizeMedium") : option === "lg" ? t("sizeLarge") : t("sizeExtra")}
+            </button>
+          ))}
+        </div>
+        <div className="size-preview" aria-hidden="true">
+          <Icon name="chat" />
+          <span className="bubble out">
+            <p>{t("typeMessage")}</p>
+          </span>
         </div>
         <h2>{t("theme")}</h2>
         <div className="mode-switch">

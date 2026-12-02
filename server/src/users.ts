@@ -158,36 +158,60 @@ export async function getSelf(db: Db, userId: string) {
   return toSelf(result.rows[0]);
 }
 
+export async function usernameAvailable(db: Db, userId: string, raw: string) {
+  const value = raw.trim().toLowerCase().replace(/^@/, "");
+  if (!USERNAME.test(value)) return { valid: false, available: false };
+  const found = await db.query<{ id: string }>("SELECT id FROM users WHERE username = $1", [value]);
+  if (!found.rows[0]) return { valid: true, available: true };
+  return { valid: true, available: found.rows[0].id === userId };
+}
+
 export async function updateProfile(
   db: Db,
   userId: string,
   input: {
     displayName?: string;
+    username?: string;
+    email?: string | null;
     avatarUrl?: string | null;
     phone?: string | null;
     phoneDiscoverability?: "everyone" | "nobody";
+    currentPassword?: string;
   },
 ) {
   const current = await getSelf(db, userId);
   const displayName = input.displayName === undefined ? current.displayName : cleanDisplayName(input.displayName);
+  const username = input.username === undefined ? current.username : cleanUsername(input.username.replace(/^@/, ""));
   const avatarUrl = input.avatarUrl === undefined ? current.avatarUrl : input.avatarUrl;
+  let email = current.email;
+  if (input.email !== undefined) email = input.email && input.email.trim() ? cleanEmail(input.email) : null;
   let phone = current.phone;
   if (input.phone !== undefined) phone = input.phone && input.phone.trim() ? requirePhone(input.phone) : null;
   const phoneDiscoverability = input.phoneDiscoverability ?? current.phoneDiscoverability;
   if (phoneDiscoverability !== "everyone" && phoneDiscoverability !== "nobody") {
     throw badRequest("Choose who can find you by phone.", "bad_privacy");
   }
+  const emailChanging = email !== current.email;
+  const phoneChanging = phone !== current.phone;
+  if (emailChanging || phoneChanging) {
+    if (!input.currentPassword) throw new HttpError(401, "Enter your current password.", "password_required");
+    const secret = await db.query<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = $1", [userId]);
+    const ok = await verifyPassword(input.currentPassword, secret.rows[0]?.password_hash ?? "");
+    if (!ok) throw new HttpError(401, "That password is not correct.", "bad_password");
+  }
   try {
     const result = await db.query<UserRow>(
       `UPDATE users
-       SET display_name = $2, avatar_url = $3, phone = $4, phone_discoverability = $5
+       SET username = $2, email = $3, display_name = $4, avatar_url = $5, phone = $6, phone_discoverability = $7
        WHERE id = $1
        RETURNING *`,
-      [userId, displayName, avatarUrl, phone, phoneDiscoverability],
+      [userId, username, email, displayName, avatarUrl, phone, phoneDiscoverability],
     );
     return toSelf(result.rows[0]);
   } catch (error) {
     if (isUnique(error, "users_phone_key")) throw new HttpError(409, "That phone number is already registered.", "phone_taken");
+    if (isUnique(error, "users_email_key")) throw new HttpError(409, "That email is already registered.", "email_taken");
+    if (isUnique(error, "users_username_key")) throw new HttpError(409, "That username is taken.", "username_taken");
     throw error;
   }
 }
