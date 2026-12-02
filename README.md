@@ -100,7 +100,7 @@ The site talks to `https://nsedo-chat.onrender.com` unless the repository variab
 
 The wrapper is Capacitor, application id `app.nsedo.chat`. The manifest asks for internet, camera, microphone, audio routing, and notifications. A small plugin switches the speaker and can post a message notification.
 
-Pushing `main` runs `.github/workflows/android.yml`, builds a debug-signed APK, and publishes GitHub release `v1.0.1` with the asset `nSedo.apk`. Debug signing is what makes the file installable for testing without a release keystore. The app talks to `https://nsedo-chat.onrender.com` unless `VITE_API_URL` is set for that workflow.
+Pushing `main` runs `.github/workflows/android.yml`, builds a debug-signed APK, and publishes GitHub release `v1.0.2` with the asset `nSedo.apk`. Debug signing is what makes the file installable for testing without a release keystore. The app talks to `https://nsedo-chat.onrender.com` unless `VITE_API_URL` is set for that workflow.
 
 To build on a machine with the Android SDK:
 
@@ -193,7 +193,7 @@ http://localhost:5173 খুলুন। সিড করা অ্যাকা�
 
 ## অ্যান্ড্রয়েড
 
-প্যাকেজ `app.nsedo.chat`। ক্যামেরা, মাইক, স্পিকার আর নোটিফিকেশনের অনুমতি আছে। `main`-এ পুশ করলে ডিবাগ-সাইন করা `nSedo.apk` রিলিজ `v1.0.1`-এ ওঠে। অ্যাপ সরাসরি `https://nsedo-chat.onrender.com`-এ কথা বলে।
+প্যাকেজ `app.nsedo.chat`। ক্যামেরা, মাইক, স্পিকার আর নোটিফিকেশনের অনুমতি আছে। `main`-এ পুশ করলে ডিবাগ-সাইন করা `nSedo.apk` রিলিজ `v1.0.2`-এ ওঠে। অ্যাপ সরাসরি `https://nsedo-chat.onrender.com`-এ কথা বলে।
 
 নিজে বানাতে Android SDK লাগে:
 

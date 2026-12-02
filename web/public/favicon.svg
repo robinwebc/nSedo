@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="nSedo">
   <rect width="64" height="64" rx="16" fill="#14202B"/>
-  <path fill="#F6F4EF" d="M14 50V16h11l14 19V16h11v34H39L25 31v19H14Z"/>
-  <rect x="46" y="8" width="10" height="10" rx="2.5" fill="#2457E6"/>
+  <path fill="#F6F4EF" fill-rule="evenodd" d="M14 50V16h12l15 20V16h11v34H40L25 30v20H14z M46 17.5h6.5v6.5H46z"/>
+  <rect x="46" y="17.5" width="6.5" height="6.5" fill="#2457E6"/>
 </svg>

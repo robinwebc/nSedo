@@ -289,6 +289,20 @@ small, .hint { color: var(--muted); font-size: 13px; }
 .id-row small { display: block; }
 .id-row button { border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 6px 10px; }
 .find-block { display: flex; flex-direction: column; }
+.illu .cobalt, .welcome-mark .cobalt { stroke: var(--cobalt); fill: none; stroke-width: 1.75; stroke-linecap: round; }
+.illu .cobalt-fill, .welcome-mark .cobalt-fill { fill: var(--cobalt); }
+.welcome-mark { width: 132px; height: auto; display: block; margin: 0 0 8px; }
+.empty-art .illu { width: min(220px, 80%); height: auto; }
+.chat-row strong { font-size: 15px; letter-spacing: -0.01em; }
+.chat-row em { font-size: 13px; }
+.thread-head .who strong { font-size: 16px; letter-spacing: -0.02em; }
+.bubble { letter-spacing: -0.01em; }
+.call-stage header h2 { font-size: 32px; letter-spacing: -0.03em; }
+.call-dock button { width: 54px; height: 54px; border-radius: 16px; }
+.tile { border-radius: 20px; }
+.list-head { padding-bottom: 4px; }
+.auth-panel form { gap: 14px; }
+.auth-panel h2 { margin-bottom: 4px; }
 .bubble.in {
   background: var(--surface);
   border-radius: 4px 16px 16px 16px;
