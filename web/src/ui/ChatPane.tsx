@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { clock, conversationTitle, dayLabel, fileSize, isImage, otherMember, previewText, relative, sameDay, systemLine } from "../format";
+import { clock, conversationTitle, dayLabel, digits, fileSize, isImage, otherMember, previewText, relative, sameDay, systemLine } from "../format";
 import { Icon } from "../icons";
 import { usePrefs } from "../prefs";
 import { useSession } from "../session";
@@ -104,7 +104,7 @@ function Thread() {
   const status = session.typingNames.length
     ? `${session.typingNames.join(", ")} ${t("typing")}`
     : conversation.type === "group"
-      ? `${conversation.members.length}`
+      ? `${digits(locale, conversation.members.length)} ${t("members")}`
       : online
         ? t("online")
         : relative(lastSeen, locale);

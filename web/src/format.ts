@@ -64,6 +64,7 @@ export function clock(iso: string, locale: Locale) {
   return new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   }).format(new Date(iso));
 }
 

@@ -273,10 +273,7 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
 export function Mark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M6 9.1C6 7.4 7.4 6 9.1 6h8.4L24 12.5V22.9c0 1.7-1.4 3.1-3.1 3.1H9.1C7.4 26 6 24.6 6 22.9V9.1Zm6.3 11.4V13h2.6l5 6.5V13h2.5v7.5h-2.6l-5-6.5v6.5h-2.5ZM17.4 7.5v3.7h3.7l-3.7-3.7Z"
-      />
+      <path fill="currentColor" d="M5 27V7h7.2l9.4 12.6V7H27v20h-7.2L10.4 14.4V27H5Z" />
     </svg>
   );
 }

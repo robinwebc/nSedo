@@ -79,6 +79,12 @@ export class Realtime {
         }
       }
       socket.emit("ready", { userId, onlineUserIds: [...this.sockets.keys()] });
+      for (const call of this.hub.listLive()) {
+        const person = call.participants.find((item) => item.userId === userId);
+        if (person && (person.status === "invited" || person.status === "missed")) {
+          this.toUser(userId, "call:incoming", call);
+        }
+      }
 
       socket.on("conversation:open", async (body: { conversationId?: string }, ack?: Ack) => {
         try {
@@ -191,6 +197,10 @@ export class Realtime {
         if (set && set.size > 0) return;
         this.sockets.delete(userId);
         this.openChats.delete(userId);
+        for (const call of this.hub.listLive()) {
+          const person = call.participants.find((item) => item.userId === userId);
+          if (person?.status === "joined") await this.hub.leave(userId, call.id);
+        }
         const lastSeenAt = await touchLastSeen(this.db, userId);
         io.emit("presence", { userId, online: false, lastSeenAt });
       });
