@@ -48,7 +48,7 @@ export function createApp(db: Db, config: AppConfig, realtime: Realtime) {
   app.use(
     cors({
       origin(origin, callback) {
-        if (originAllowed(origin, config.corsOrigins)) callback(null, true);
+        if (originAllowed(origin, config.corsOrigins, config.nodeEnv)) callback(null, true);
         else callback(new Error("Origin not allowed"));
       },
     }),

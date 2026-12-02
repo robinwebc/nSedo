@@ -2,6 +2,7 @@ export type AppConfig = {
   databaseUrl: string;
   jwtSecret: string;
   port: number;
+  nodeEnv: string;
   corsOrigins: string[];
   publicBaseUrl: string;
   bcryptRounds: number;
@@ -41,7 +42,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     databaseUrl,
     jwtSecret,
     port: Number(env.PORT ?? 4000),
-    corsOrigins: list(env.CORS_ORIGINS, ["http://localhost:5173"]),
+    nodeEnv: env.NODE_ENV?.trim() || "development",
+    corsOrigins: list(env.CORS_ORIGINS, [...APP_ORIGINS]),
     publicBaseUrl: (env.PUBLIC_BASE_URL ?? "").replace(/\/$/, ""),
     bcryptRounds: Number.isFinite(rounds) && rounds >= 4 ? rounds : 12,
     uploadDir: env.UPLOAD_DIR?.trim() || "uploads",
@@ -74,12 +76,14 @@ export function iceServers(config: AppConfig) {
   return servers;
 }
 
-export function originAllowed(origin: string | undefined, allowed: string[]) {
+/** Origins the Android WebView actually uses. Public websites are not included. */
+export const APP_ORIGINS = ["https://localhost", "http://localhost", "capacitor://localhost", "ionic://localhost"];
+
+export function originAllowed(origin: string | undefined, allowed: string[], nodeEnv = "development") {
   if (!origin) return true;
-  if (allowed.includes("*") || allowed.includes(origin)) return true;
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
-  if (origin === "capacitor://localhost" || origin === "https://localhost" || origin === "ionic://localhost") {
-    return true;
-  }
+  if (APP_ORIGINS.includes(origin)) return true;
+  const production = nodeEnv === "production";
+  if (!production && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  if (!production && (allowed.includes("*") || allowed.includes(origin))) return true;
   return false;
 }

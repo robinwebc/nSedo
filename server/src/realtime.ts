@@ -39,7 +39,7 @@ export class Realtime {
     const io = new Server(server, {
       cors: {
         origin: (origin, callback) => {
-          if (originAllowed(origin, this.config.corsOrigins)) callback(null, true);
+          if (originAllowed(origin, this.config.corsOrigins, this.config.nodeEnv)) callback(null, true);
           else callback(new Error("Origin not allowed"));
         },
         methods: ["GET", "POST"],
