@@ -10,6 +10,7 @@ import {
   createDirect,
   createGroup,
   getConversation,
+  getMessage,
   listConversations,
   listMessages,
   markRead,
@@ -237,14 +238,13 @@ export function createApp(db: Db, config: AppConfig, realtime: Realtime) {
   app.post("/api/conversations/:id/read", wrap(async (req, res) => {
     const updated = await markRead(db, uid(req), req.params.id);
     for (const row of updated) {
-      if (row.senderId) {
-        realtime.io?.to(`user:${row.senderId}`).emit("receipt", {
-          conversationId: req.params.id,
-          messageId: row.messageId,
-          userId: uid(req),
-          read: true,
-        });
-      }
+      if (!row.senderId) continue;
+      const fresh = await getMessage(db, row.senderId, row.messageId);
+      realtime.io?.to(`user:${row.senderId}`).emit("receipt", {
+        conversationId: req.params.id,
+        messageId: row.messageId,
+        tick: fresh.tick,
+      });
     }
     res.json({ ok: true, updated: updated.length });
   }));

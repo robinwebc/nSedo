@@ -1,7 +1,16 @@
 import type { Server as HttpServer } from "http";
 import { Server } from "socket.io";
 import { CallHub, type CallKind } from "./call-hub";
-import { markDelivered, markRead, memberIds, requireMember, sendMessage, getMessage, type Message } from "./chats";
+import {
+  getMessage,
+  markAllDelivered,
+  markDelivered,
+  markRead,
+  memberIds,
+  requireMember,
+  sendMessage,
+  type Message,
+} from "./chats";
 import { originAllowed, type AppConfig } from "./config";
 import type { Db } from "./db";
 import { HttpError } from "./errors";
@@ -37,6 +46,7 @@ export class Realtime {
       },
       maxHttpBufferSize: 1_000_000,
     });
+    this.io = io;
     io.use((socket, next) => {
       const token = socket.handshake.auth?.token;
       if (typeof token !== "string") return next(new Error("unauthorized"));
@@ -48,14 +58,26 @@ export class Realtime {
         next(new Error("unauthorized"));
       }
     });
-    io.on("connection", (socket) => {
+    io.on("connection", async (socket) => {
       const userId = socket.data.userId as string;
       socket.join(`user:${userId}`);
       const set = this.sockets.get(userId) ?? new Set<string>();
       const first = set.size === 0;
       set.add(socket.id);
       this.sockets.set(userId, set);
-      if (first) io.emit("presence", { userId, online: true, lastSeenAt: null });
+      if (first) {
+        io.emit("presence", { userId, online: true, lastSeenAt: null });
+        const delivered = await markAllDelivered(this.db, userId);
+        for (const row of delivered) {
+          if (!row.senderId) continue;
+          const fresh = await getMessage(this.db, row.senderId, row.messageId);
+          this.toUser(row.senderId, "receipt", {
+            conversationId: row.conversationId,
+            messageId: row.messageId,
+            tick: fresh.tick,
+          });
+        }
+      }
       socket.emit("ready", { userId, onlineUserIds: [...this.sockets.keys()] });
 
       socket.on("conversation:open", async (body: { conversationId?: string }, ack?: Ack) => {
@@ -67,14 +89,13 @@ export class Realtime {
           this.openChats.set(userId, open);
           const updated = await markRead(this.db, userId, conversationId);
           for (const row of updated) {
-            if (row.senderId) {
-              this.toUser(row.senderId, "receipt", {
-                conversationId,
-                messageId: row.messageId,
-                userId,
-                read: true,
-              });
-            }
+            if (!row.senderId) continue;
+            const fresh = await getMessage(this.db, row.senderId, row.messageId);
+            this.toUser(row.senderId, "receipt", {
+              conversationId,
+              messageId: row.messageId,
+              tick: fresh.tick,
+            });
           }
           ack?.({ ok: true });
         } catch (error) {
@@ -174,7 +195,6 @@ export class Realtime {
         io.emit("presence", { userId, online: false, lastSeenAt });
       });
     });
-    this.io = io;
     return io;
   }
 

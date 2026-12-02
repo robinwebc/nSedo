@@ -501,6 +501,24 @@ export async function markRead(db: Db, userId: string, conversationId: string) {
   return result.rows.map((row) => ({ messageId: row.message_id, senderId: row.sender_id }));
 }
 
+export async function markAllDelivered(db: Db, userId: string) {
+  const result = await db.query<{ message_id: string; sender_id: string | null; conversation_id: string }>(
+    `UPDATE message_receipts r
+     SET delivered_at = now()
+     FROM messages m
+     WHERE r.message_id = m.id
+       AND r.user_id = $1
+       AND r.delivered_at IS NULL
+     RETURNING r.message_id, m.sender_id, m.conversation_id`,
+    [userId],
+  );
+  return result.rows.map((row) => ({
+    messageId: row.message_id,
+    senderId: row.sender_id,
+    conversationId: row.conversation_id,
+  }));
+}
+
 export async function markDelivered(db: Db, userId: string, messageIds: string[]) {
   const ids = messageIds.filter((id) => UUID.test(id));
   if (!ids.length) return [];
