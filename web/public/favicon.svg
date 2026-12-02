@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="nSedo">
-  <rect width="64" height="64" rx="14" fill="#14202B"/>
-  <path fill="#F6F4EF" d="M15 50V16h10.2l13.2 17.6V16H49v34H38.8L25.6 32.4V50H15Z"/>
+  <rect width="64" height="64" rx="16" fill="#14202B"/>
+  <path fill="#F6F4EF" d="M14 50V16h11l14 19V16h11v34H39L25 31v19H14Z"/>
+  <rect x="46" y="8" width="10" height="10" rx="2.5" fill="#2457E6"/>
 </svg>

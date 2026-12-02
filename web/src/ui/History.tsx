@@ -2,6 +2,7 @@ import { clock, dayLabel, duration } from "../format";
 import { Icon } from "../icons";
 import { usePrefs } from "../prefs";
 import { useSession } from "../session";
+import { EmptyCalls } from "./illustrations";
 
 export function History({ onOpenChat }: { onOpenChat: () => void }) {
   const { t, locale } = usePrefs();
@@ -12,7 +13,12 @@ export function History({ onOpenChat }: { onOpenChat: () => void }) {
         <h1>{t("callHistory")}</h1>
       </header>
       <div className="people-block">
-        {session.calls.length === 0 ? <p className="empty">{t("noCalls")}</p> : null}
+        {session.calls.length === 0 ? (
+          <div className="empty-art">
+            <EmptyCalls />
+            <p>{t("noCalls")}</p>
+          </div>
+        ) : null}
         {session.calls.map((call) => {
           const others = call.participants.filter((person) => person.userId !== session.me.id);
           const title = others.map((person) => person.displayName).join(", ") || t("you");

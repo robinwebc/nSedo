@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { badRequest, HttpError } from "./errors";
 import type { Db } from "./db";
+import { normalizePhone, requirePhone } from "./phone";
 import { hashPassword, verifyPassword } from "./password";
 import { signToken } from "./tokens";
 
@@ -9,6 +10,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type PublicUser = {
   id: string;
+  publicId: string;
   username: string;
   displayName: string;
   avatarUrl: string | null;
@@ -16,12 +18,19 @@ export type PublicUser = {
   createdAt: string;
 };
 
-export type SelfUser = PublicUser & { email: string | null };
+export type SelfUser = PublicUser & {
+  email: string | null;
+  phone: string | null;
+  phoneDiscoverability: "everyone" | "nobody";
+};
 
 type UserRow = {
   id: string;
+  public_id: string;
   username: string;
   email: string | null;
+  phone: string | null;
+  phone_discoverability: "everyone" | "nobody";
   password_hash: string;
   display_name: string;
   avatar_url: string | null;
@@ -39,6 +48,7 @@ export function iso(value: Date | string | null | undefined) {
 export function toPublic(row: UserRow): PublicUser {
   return {
     id: row.id,
+    publicId: row.public_id,
     username: row.username,
     displayName: row.display_name,
     avatarUrl: row.avatar_url,
@@ -48,7 +58,12 @@ export function toPublic(row: UserRow): PublicUser {
 }
 
 export function toSelf(row: UserRow): SelfUser {
-  return { ...toPublic(row), email: row.email };
+  return {
+    ...toPublic(row),
+    email: row.email,
+    phone: row.phone,
+    phoneDiscoverability: row.phone_discoverability ?? "everyone",
+  };
 }
 
 function cleanUsername(value: string) {
@@ -90,27 +105,29 @@ async function findByLogin(db: Db, login: string) {
 
 export async function registerUser(
   db: Db,
-  input: { username: string; email?: string | null; password: string; displayName: string },
+  input: { username: string; email?: string | null; password: string; displayName: string; phone?: string | null },
   opts: { rounds: number; jwtSecret: string },
 ) {
   const username = cleanUsername(input.username);
   const email = cleanEmail(input.email);
   const password = cleanPassword(input.password);
   const displayName = cleanDisplayName(input.displayName || username);
+  const phone = input.phone && input.phone.trim() ? requirePhone(input.phone) : null;
   const id = randomUUID();
   const passwordHash = await hashPassword(password, opts.rounds);
   try {
     const inserted = await db.query<UserRow>(
-      `INSERT INTO users (id, username, email, password_hash, display_name)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO users (id, username, email, phone, password_hash, display_name)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
-      [id, username, email, passwordHash, displayName],
+      [id, username, email, phone, passwordHash, displayName],
     );
     const user = toSelf(inserted.rows[0]);
     return { user, token: signToken({ sub: user.id, username: user.username }, opts.jwtSecret) };
   } catch (error) {
     if (isUnique(error, "users_username_key")) throw new HttpError(409, "That username is taken.", "username_taken");
     if (isUnique(error, "users_email_key")) throw new HttpError(409, "That email is already registered.", "email_taken");
+    if (isUnique(error, "users_phone_key")) throw new HttpError(409, "That phone number is already registered.", "phone_taken");
     throw error;
   }
 }
@@ -144,30 +161,88 @@ export async function getSelf(db: Db, userId: string) {
 export async function updateProfile(
   db: Db,
   userId: string,
-  input: { displayName?: string; avatarUrl?: string | null },
+  input: {
+    displayName?: string;
+    avatarUrl?: string | null;
+    phone?: string | null;
+    phoneDiscoverability?: "everyone" | "nobody";
+  },
 ) {
   const current = await getSelf(db, userId);
   const displayName = input.displayName === undefined ? current.displayName : cleanDisplayName(input.displayName);
   const avatarUrl = input.avatarUrl === undefined ? current.avatarUrl : input.avatarUrl;
-  const result = await db.query<UserRow>(
-    `UPDATE users SET display_name = $2, avatar_url = $3 WHERE id = $1 RETURNING *`,
-    [userId, displayName, avatarUrl],
-  );
-  return toSelf(result.rows[0]);
+  let phone = current.phone;
+  if (input.phone !== undefined) phone = input.phone && input.phone.trim() ? requirePhone(input.phone) : null;
+  const phoneDiscoverability = input.phoneDiscoverability ?? current.phoneDiscoverability;
+  if (phoneDiscoverability !== "everyone" && phoneDiscoverability !== "nobody") {
+    throw badRequest("Choose who can find you by phone.", "bad_privacy");
+  }
+  try {
+    const result = await db.query<UserRow>(
+      `UPDATE users
+       SET display_name = $2, avatar_url = $3, phone = $4, phone_discoverability = $5
+       WHERE id = $1
+       RETURNING *`,
+      [userId, displayName, avatarUrl, phone, phoneDiscoverability],
+    );
+    return toSelf(result.rows[0]);
+  } catch (error) {
+    if (isUnique(error, "users_phone_key")) throw new HttpError(409, "That phone number is already registered.", "phone_taken");
+    throw error;
+  }
 }
 
 export async function searchUsers(db: Db, userId: string, query: string) {
-  const q = query.trim().slice(0, 40);
-  if (q.length < 1) return [];
-  const pattern = `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  const q = query.trim().slice(0, 32);
+  if (!q) return [];
+  const asPhone = looksLikePhone(q) ? normalizePhone(q) : null;
+  if (asPhone) {
+    const result = await db.query<UserRow>(
+      `SELECT * FROM users
+       WHERE id <> $1 AND phone = $2 AND phone_discoverability = 'everyone'
+       LIMIT 1`,
+      [userId, asPhone],
+    );
+    return result.rows.map(toPublic);
+  }
+  if (/^\d{5,10}$/.test(q)) {
+    const result = await db.query<UserRow>(
+      `SELECT * FROM users WHERE id <> $1 AND public_id = $2 LIMIT 1`,
+      [userId, q],
+    );
+    return result.rows.map(toPublic);
+  }
+  const handle = (q.startsWith("@") ? q.slice(1) : q).toLowerCase();
+  if (handle.length < 3) return [];
+  const pattern = `%${handle.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
   const result = await db.query<UserRow>(
     `SELECT * FROM users
-     WHERE id <> $1 AND (username ILIKE $2 ESCAPE '\\' OR display_name ILIKE $2 ESCAPE '\\')
+     WHERE id <> $1 AND username ILIKE $2 ESCAPE '\\'
      ORDER BY username
      LIMIT 20`,
     [userId, pattern],
   );
   return result.rows.map(toPublic);
+}
+
+/** Match device contacts. The list is not written anywhere. */
+export async function discoverByPhones(db: Db, userId: string, rawPhones: string[]) {
+  const phones = [...new Set(rawPhones.map((value) => normalizePhone(value)).filter((value): value is string => Boolean(value)))].slice(0, 300);
+  if (!phones.length) return [];
+  const result = await db.query<UserRow>(
+    `SELECT * FROM users
+     WHERE id <> $1 AND phone = ANY($2::text[]) AND phone_discoverability = 'everyone'
+     ORDER BY display_name
+     LIMIT 50`,
+    [userId, phones],
+  );
+  return result.rows.map(toPublic);
+}
+
+function looksLikePhone(value: string) {
+  const compact = value.replace(/[\s().-]/g, "");
+  if (compact.startsWith("+") || compact.startsWith("00") || compact.startsWith("0")) return true;
+  return /^\d{11,15}$/.test(compact);
 }
 
 export async function listContacts(db: Db, userId: string) {

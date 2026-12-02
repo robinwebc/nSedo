@@ -28,7 +28,7 @@ jobs:
         working-directory: web
         env:
           VITE_BASE: /nSedo/
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_API_URL: ${{ vars.VITE_API_URL != '' && vars.VITE_API_URL || 'https://nsedo-chat.onrender.com' }}
         run: |
           npm ci
           npm run build
