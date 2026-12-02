@@ -1,0 +1,51 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build web assets
+        working-directory: web
+        env:
+          VITE_BASE: /
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+      - name: Assemble debug APK
+        working-directory: web/android
+        run: chmod +x ./gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Name the artifact
+        run: cp web/android/app/build/outputs/apk/debug/app-debug.apk nSedo.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: nSedo v1.0.0
+          make_latest: true
+          body: |
+            Debug-signed nSedo Android build (`app.nsedo.chat`).
+
+            The APK uses the Android debug keystore so it can be installed for testing.
+            Set the server address in the app if it was not baked in with the VITE_API_URL repository variable.
+          files: nSedo.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
