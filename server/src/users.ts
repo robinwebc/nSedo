@@ -1,0 +1,219 @@
+import { randomUUID } from "crypto";
+import { badRequest, HttpError } from "./errors";
+import type { Db } from "./db";
+import { hashPassword, verifyPassword } from "./password";
+import { signToken } from "./tokens";
+
+const USERNAME = /^[a-z0-9_]{3,20}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export type PublicUser = {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  lastSeenAt: string | null;
+  createdAt: string;
+};
+
+export type SelfUser = PublicUser & { email: string | null };
+
+type UserRow = {
+  id: string;
+  username: string;
+  email: string | null;
+  password_hash: string;
+  display_name: string;
+  avatar_url: string | null;
+  last_seen_at: Date | string | null;
+  created_at: Date | string;
+};
+
+export function iso(value: Date | string | null | undefined) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
+export function toPublic(row: UserRow): PublicUser {
+  return {
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name,
+    avatarUrl: row.avatar_url,
+    lastSeenAt: iso(row.last_seen_at),
+    createdAt: iso(row.created_at) ?? new Date().toISOString(),
+  };
+}
+
+export function toSelf(row: UserRow): SelfUser {
+  return { ...toPublic(row), email: row.email };
+}
+
+function cleanUsername(value: string) {
+  const username = value.trim().toLowerCase();
+  if (!USERNAME.test(username)) {
+    throw badRequest("Username must be 3–20 characters: lowercase letters, digits, underscore.", "bad_username");
+  }
+  return username;
+}
+
+function cleanEmail(value: string | undefined | null) {
+  if (!value || !value.trim()) return null;
+  const email = value.trim().toLowerCase();
+  if (!EMAIL.test(email) || email.length > 120) throw badRequest("Enter a valid email address.", "bad_email");
+  return email;
+}
+
+function cleanPassword(value: string) {
+  if (typeof value !== "string" || value.length < 8 || value.length > 72) {
+    throw badRequest("Password must be 8–72 characters.", "bad_password");
+  }
+  return value;
+}
+
+function cleanDisplayName(value: string) {
+  const name = value.trim();
+  if (name.length < 1 || name.length > 60) throw badRequest("Display name must be 1–60 characters.", "bad_name");
+  return name;
+}
+
+async function findByLogin(db: Db, login: string) {
+  const key = login.trim().toLowerCase();
+  const result = await db.query<UserRow>(
+    `SELECT * FROM users WHERE username = $1 OR email = $1 LIMIT 1`,
+    [key],
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function registerUser(
+  db: Db,
+  input: { username: string; email?: string | null; password: string; displayName: string },
+  opts: { rounds: number; jwtSecret: string },
+) {
+  const username = cleanUsername(input.username);
+  const email = cleanEmail(input.email);
+  const password = cleanPassword(input.password);
+  const displayName = cleanDisplayName(input.displayName || username);
+  const id = randomUUID();
+  const passwordHash = await hashPassword(password, opts.rounds);
+  try {
+    const inserted = await db.query<UserRow>(
+      `INSERT INTO users (id, username, email, password_hash, display_name)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [id, username, email, passwordHash, displayName],
+    );
+    const user = toSelf(inserted.rows[0]);
+    return { user, token: signToken({ sub: user.id, username: user.username }, opts.jwtSecret) };
+  } catch (error) {
+    if (isUnique(error, "users_username_key")) throw new HttpError(409, "That username is taken.", "username_taken");
+    if (isUnique(error, "users_email_key")) throw new HttpError(409, "That email is already registered.", "email_taken");
+    throw error;
+  }
+}
+
+let dummyHash: string | null = null;
+
+export async function loginUser(
+  db: Db,
+  input: { login: string; password: string },
+  opts: { rounds: number; jwtSecret: string },
+) {
+  const login = (input.login ?? "").trim();
+  const password = input.password ?? "";
+  if (!login || !password) throw badRequest("Enter your username or email, and a password.", "invalid_login");
+  const row = await findByLogin(db, login);
+  if (!dummyHash) dummyHash = await hashPassword("nsedo-dummy-password", opts.rounds);
+  const ok = await verifyPassword(password, row?.password_hash ?? dummyHash);
+  if (!row || !ok) throw new HttpError(401, "Those details do not match an account.", "invalid_login");
+  return {
+    user: toSelf(row),
+    token: signToken({ sub: row.id, username: row.username }, opts.jwtSecret),
+  };
+}
+
+export async function getSelf(db: Db, userId: string) {
+  const result = await db.query<UserRow>("SELECT * FROM users WHERE id = $1", [userId]);
+  if (!result.rows[0]) throw new HttpError(401, "Account no longer exists.", "unauthorized");
+  return toSelf(result.rows[0]);
+}
+
+export async function updateProfile(
+  db: Db,
+  userId: string,
+  input: { displayName?: string; avatarUrl?: string | null },
+) {
+  const current = await getSelf(db, userId);
+  const displayName = input.displayName === undefined ? current.displayName : cleanDisplayName(input.displayName);
+  const avatarUrl = input.avatarUrl === undefined ? current.avatarUrl : input.avatarUrl;
+  const result = await db.query<UserRow>(
+    `UPDATE users SET display_name = $2, avatar_url = $3 WHERE id = $1 RETURNING *`,
+    [userId, displayName, avatarUrl],
+  );
+  return toSelf(result.rows[0]);
+}
+
+export async function searchUsers(db: Db, userId: string, query: string) {
+  const q = query.trim().slice(0, 40);
+  if (q.length < 1) return [];
+  const pattern = `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  const result = await db.query<UserRow>(
+    `SELECT * FROM users
+     WHERE id <> $1 AND (username ILIKE $2 ESCAPE '\\' OR display_name ILIKE $2 ESCAPE '\\')
+     ORDER BY username
+     LIMIT 20`,
+    [userId, pattern],
+  );
+  return result.rows.map(toPublic);
+}
+
+export async function listContacts(db: Db, userId: string) {
+  const result = await db.query<UserRow>(
+    `SELECT u.* FROM contacts c
+     JOIN users u ON u.id = c.contact_id
+     WHERE c.owner_id = $1
+     ORDER BY u.display_name`,
+    [userId],
+  );
+  return result.rows.map(toPublic);
+}
+
+export async function addContact(db: Db, userId: string, username: string) {
+  const handle = cleanUsername(username);
+  const found = await db.query<UserRow>("SELECT * FROM users WHERE username = $1", [handle]);
+  const contact = found.rows[0];
+  if (!contact) throw new HttpError(404, "No one uses that username.", "not_found");
+  if (contact.id === userId) throw badRequest("You cannot add yourself.", "invalid_input");
+  await db.query(
+    `INSERT INTO contacts (owner_id, contact_id) VALUES ($1, $2)
+     ON CONFLICT DO NOTHING`,
+    [userId, contact.id],
+  );
+  return toPublic(contact);
+}
+
+export async function removeContact(db: Db, userId: string, contactId: string) {
+  await db.query("DELETE FROM contacts WHERE owner_id = $1 AND contact_id = $2", [userId, contactId]);
+}
+
+export async function touchLastSeen(db: Db, userId: string) {
+  const result = await db.query<{ last_seen_at: Date }>(
+    "UPDATE users SET last_seen_at = now() WHERE id = $1 RETURNING last_seen_at",
+    [userId],
+  );
+  return iso(result.rows[0]?.last_seen_at);
+}
+
+function isUnique(error: unknown, constraint: string) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: string }).code === "23505" &&
+    "constraint" in error &&
+    (error as { constraint?: string }).constraint === constraint
+  );
+}
